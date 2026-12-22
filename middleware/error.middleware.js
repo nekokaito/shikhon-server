@@ -10,6 +10,7 @@ export function errorHandler(error, req, res, next) {
     return next(error);
   }
 
+  // JSON errors
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({
       success: false,
@@ -24,28 +25,48 @@ export function errorHandler(error, req, res, next) {
     });
   }
 
-  console.error(error.message);
-
-  res.status(500).json({
-    success: false,
-    message: "Internal server error",
-  });
-
+  // PostgreSQL errors
   if (error.code === "23505") {
     return res.status(409).json({
+      success: false,
       message: "Record already exists",
     });
   }
 
   if (error.code === "23503") {
     return res.status(409).json({
+      success: false,
       message: "Related record is missing or still in use",
     });
   }
 
   if (["22P02", "23502", "23514"].includes(error.code)) {
     return res.status(400).json({
+      success: false,
       message: "Invalid data",
     });
   }
+
+  // Multer errors
+  if (error.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({
+      success: false,
+      message: "Image must not exceed 3 MB",
+    });
+  }
+
+  if (error.name === "MulterError") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid image upload",
+    });
+  }
+
+  // Unknown errors
+  console.error(error.message);
+
+  return res.status(500).json({
+    success: false,
+    message: "Internal server error",
+  });
 }

@@ -14,31 +14,18 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = express.Router();
 
+const manage = [authenticate, authorize("instructor", "admin")];
+
 router.get("/", getCourses);
 
-router.get(
-  "/my-courses",
-  authenticate,
-  authorize("instructor", "admin"),
-  getMyCourses,
-);
+router.get("/my-courses", ...manage, getMyCourses);
 
 router.get("/:id", getCourse);
 
-router.post("/", authenticate, authorize("instructor", "admin"), createCourse);
+router.post("/", authenticate, ...manage, createCourse);
 
-router.put(
-  "/:id",
-  authenticate,
-  authorize("instructor", "admin"),
-  updateCourse,
-);
+router.put("/:id", authenticate, ...manage, updateCourse);
 
-router.delete(
-  "/:id",
-  authenticate,
-  authorize("instructor", "admin"),
-  deleteCourse,
-);
+router.delete("/:id", ...manage, deleteCourse);
 
 export default router;
