@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import pool from "../config/database.js";
 import { generateToken } from "../utils/jwt.js";
+import googleClient from "../config/google.js";
 
 // Register
 export async function register(req, res) {
@@ -92,3 +93,83 @@ export async function login(req, res) {
 export function getCurrentUser(req, res) {
   res.json(req.user);
 }
+
+// google login
+
+export async function googleLogin(req, res) {
+  const { credential } = req.body || {};
+
+  if (!credential) {
+    return res.status(400).json({
+      message: "Google credential is required",
+    });
+  }
+
+  let payload;
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    payload = ticket.getPayload();
+  } catch {
+    return res.status(401).json({
+      message: "Invalid Google credential",
+    });
+  }
+
+  const { sub, name, email, picture, email_verified } = payload;
+
+  if (!email_verified || !email) {
+    return res.status(401).json({
+      message: "Google email is not verified",
+    });
+  }
+
+  const result = await pool
+    .query(
+      `INSERT INTO users
+      (google_id, name, email, avatar_url, role)
+     VALUES ($1, $2, $3, $4, 'student')
+     ON CONFLICT (google_id) DO NOTHING
+     RETURNING id, name, email, role, avatar_url, is_blocked`,
+      [sub, name, email.toLowerCase(), picture],
+    )
+    .catch((error) => {
+      if (error.code === "23505") return null;
+      throw error;
+    });
+
+  if (!result) {
+    return res.status(409).json({
+      message: "Email already registered. Use your original login method.",
+    });
+  }
+
+  let user = result.rows[0];
+
+  if (!user) {
+    const existing = await pool.query(
+      `SELECT id, name, email, role, avatar_url, is_blocked
+       FROM users WHERE google_id = $1`,
+      [sub],
+    );
+
+    user = existing.rows[0];
+  }
+
+  if (!user || user.is_blocked) {
+    return res.status(403).json({
+      message: "Access denied",
+    });
+  }
+
+  res.json({
+    message: "Google login successful",
+    user,
+    token: generateToken(user.id),
+  });
+}
+
