@@ -89,7 +89,7 @@ Run the initial migration once against the empty database. Supply the same datab
 
 ```bash
 bun install --frozen-lockfile
-psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f database/001_initial_schema.sql
+psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f database/schema.sql
 bun run dev
 ```
 
@@ -106,6 +106,13 @@ To try instructor or admin endpoints locally, register an account and assign the
 ```sql
 UPDATE users SET role = 'instructor' WHERE email = 'sam@example.test';
 ```
+
+## Deploy to Vercel
+
+1. Import the repository in Vercel and use the repository root as the Root Directory. Vercel uses the Express preset from `vercel.json` and serves the app exported by `app.js` on Node.js 24.x. Leave the Build Command and Output Directory at their defaults.
+2. Set `DATABASE_URL` to the hosted PostgreSQL connection URI. Use the provider's pooled URI if available and keep its SSL settings. Apply [`database/schema.sql`](database/schema.sql) once to a new database before deploying.
+3. Add `JWT_SECRET` and `CLIENT_URL` in Vercel's environment settings. Set `CLIENT_URL` to the exact frontend origin, including `https://` and without a trailing slash. Set `GOOGLE_CLIENT_ID` if using Google Sign-In and the three `CLOUDINARY_*` variables if using image uploads. Configure the values for Preview too if you use preview deployments. `PORT` is only needed to override the local server port.
+4. Deploy and check `/api/health` and `/api/health/database` on the deployment URL. Use that URL as the frontend's API base URL.
 
 ## API reference
 
@@ -277,4 +284,4 @@ An enrollment is unique per user and course. Each lesson progress row connects a
 | [config/](config/) | PostgreSQL, Google, and Cloudinary clients |
 | [database/](database/) | PostgreSQL schema migration |
 
-The health and catalog requests above provide a local smoke check. `bun run test` invokes Bun's test runner. This repository currently has no checked-in tests. Some malformed write requests can currently return `500` where a `400` would be expected.
+The health and catalog requests above provide a local smoke check. `bun run test` checks HTTP routing and CORS through the exported Express app. Some malformed write requests can currently return `500` where a `400` would be expected.
