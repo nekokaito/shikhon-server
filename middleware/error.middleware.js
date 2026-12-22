@@ -30,4 +30,22 @@ export function errorHandler(error, req, res, next) {
     success: false,
     message: "Internal server error",
   });
+
+  if (error.code === "23505") {
+    return res.status(409).json({
+      message: "Record already exists",
+    });
+  }
+
+  if (error.code === "23503") {
+    return res.status(409).json({
+      message: "Related record is missing or still in use",
+    });
+  }
+
+  if (["22P02", "23502", "23514"].includes(error.code)) {
+    return res.status(400).json({
+      message: "Invalid data",
+    });
+  }
 }

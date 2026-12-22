@@ -1,0 +1,264 @@
+import pool from "../config/database.js";
+
+//  get all courses
+
+export async function getCourses(req, res) {
+  const { search = "", category = "", level = "", sort = "latest" } = req.query;
+
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = 12;
+  const offset = (page - 1) * limit;
+
+  const sortOptions = {
+    latest: "c.created_at DESC",
+    price_asc: "c.price ASC",
+    price_desc: "c.price DESC",
+    title: "c.title ASC",
+  };
+
+  const orderBy = Object.hasOwn(sortOptions, sort)
+    ? sortOptions[sort]
+    : sortOptions.latest;
+
+  const conditions = `
+    WHERE c.status = 'published'
+    AND c.title ILIKE $1
+    AND ($2 = '' OR cat.slug = $2)
+    AND ($3 = '' OR c.level::text = $3)
+  `;
+
+  const values = [`%${search}%`, category, level];
+
+  const result = await pool.query(
+    `SELECT c.*, u.name AS instructor_name,
+            cat.name AS category_name
+     FROM courses c
+     JOIN users u ON c.instructor_id = u.id
+     JOIN categories cat ON c.category_id = cat.id
+     ${conditions}
+     ORDER BY ${orderBy}, c.id
+     LIMIT $4 OFFSET $5`,
+    [...values, limit, offset],
+  );
+
+  const count = await pool.query(
+    `SELECT COUNT(*)
+     FROM courses c
+     JOIN categories cat ON c.category_id = cat.id
+     ${conditions}`,
+    values,
+  );
+
+  const total = Number(count.rows[0].count);
+
+  res.json({
+    courses: result.rows,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  });
+}
+
+// get single course
+
+export async function getCourse(req, res) {
+  const { id } = req.params;
+
+  const result = await pool.query(
+    `SELECT c.*, u.name AS instructor_name,
+            cat.name AS category_name
+     FROM courses c
+     JOIN users u ON c.instructor_id = u.id
+     JOIN categories cat ON c.category_id = cat.id
+     WHERE c.id = $1 AND c.status = 'published'`,
+    [id],
+  );
+
+  if (!result.rowCount) {
+    return res.status(404).json({
+      message: "Course not found",
+    });
+  }
+
+  res.json(result.rows[0]);
+}
+
+// create a course 
+
+
+export async function createCourse(req, res) {
+  const {
+    title,
+    slug,
+    description,
+    category_id,
+    thumbnail_url,
+    price,
+    level = "beginner",
+    status = "draft",
+  } = req.body;
+
+  if (
+    !title ||
+    !slug ||
+    !description ||
+    !category_id ||
+    price == null ||
+    price === "" ||
+    !Number.isFinite(Number(price)) ||
+    Number(price) < 0
+  ) {
+    return res.status(400).json({
+      message: "Provide valid course information",
+    });
+  }
+
+  if (
+    !["beginner", "intermediate", "advanced"].includes(level) ||
+    !["draft", "published"].includes(status)
+  ) {
+    return res.status(400).json({
+      message: "Invalid level or status",
+    });
+  }
+
+  const result = await pool.query(
+    `INSERT INTO courses
+     (instructor_id, category_id, title, slug,
+      description, thumbnail_url, price, level, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING *`,
+    [
+      req.user.id,
+      category_id,
+      title,
+      slug,
+      description,
+      thumbnail_url,
+      price,
+      level,
+      status,
+    ],
+  );
+
+  res.status(201).json(result.rows[0]);
+}
+
+// get my course
+
+
+export async function getMyCourses(req, res) {
+  const result = await pool.query(
+    `SELECT * FROM courses
+     WHERE instructor_id = $1 OR $2 = 'admin'
+     ORDER BY created_at DESC`,
+    [req.user.id, req.user.role],
+  );
+
+  res.json(result.rows);
+}
+
+
+// update a course 
+
+
+export async function updateCourse(req, res) {
+  const { id } = req.params;
+
+  const {
+    title,
+    slug,
+    description,
+    category_id,
+    thumbnail_url,
+    price,
+    level,
+    status,
+  } = req.body;
+
+  if (
+    !title ||
+    !slug ||
+    !description ||
+    !category_id ||
+    price == null ||
+    price === "" ||
+    !Number.isFinite(Number(price)) ||
+    Number(price) < 0
+  ) {
+    return res.status(400).json({
+      message: "Provide valid course information",
+    });
+  }
+
+  if (
+    !["beginner", "intermediate", "advanced"].includes(level) ||
+    !["draft", "published", "archived"].includes(status)
+  ) {
+    return res.status(400).json({
+      message: "Invalid level or status",
+    });
+  }
+
+  const result = await pool.query(
+    `UPDATE courses
+     SET title = $1,
+         slug = $2,
+         description = $3,
+         category_id = $4,
+         thumbnail_url = $5,
+         price = $6,
+         level = $7,
+         status = $8,
+         updated_at = NOW()
+     WHERE id = $9
+     AND (instructor_id = $10 OR $11 = 'admin')
+     RETURNING *`,
+    [
+      title,
+      slug,
+      description,
+      category_id,
+      thumbnail_url,
+      price,
+      level,
+      status,
+      id,
+      req.user.id,
+      req.user.role,
+    ],
+  );
+
+  if (!result.rowCount) {
+    return res.status(404).json({
+      message: "Course not found or access denied",
+    });
+  }
+
+  res.json(result.rows[0]);
+}
+
+
+// delete a course 
+
+
+export async function deleteCourse(req, res) {
+  const { id } = req.params;
+
+  const result = await pool.query(
+    `UPDATE courses
+     SET status = 'archived', updated_at = NOW()
+     WHERE id = $1
+     AND (instructor_id = $2 OR $3 = 'admin')
+     RETURNING id`,
+    [id, req.user.id, req.user.role],
+  );
+
+  if (!result.rowCount) {
+    return res.status(404).json({
+      message: "Course not found or access denied",
+    });
+  }
+
+  res.json({ message: "Course archived successfully" });
+}
