@@ -1,0 +1,21 @@
+{
+  "name": "shikhon-server",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "nodemon --exec \"node --env-file=.env\" server.js",
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "supertest": "^7.0.0"
+  }
+}
