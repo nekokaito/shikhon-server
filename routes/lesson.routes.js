@@ -3,6 +3,7 @@ import express from "express";
 import {
   getLessons,
   getManageLessons,
+  getEnrolledLessons,
   createLesson,
   updateLesson,
   deleteLesson,
@@ -19,6 +20,13 @@ const manage = [authenticate, authorize("instructor", "admin")];
 router.get("/course/:courseId", validateCourseId, getLessons);
 
 router.get("/manage/:courseId", ...manage, validateCourseId, getManageLessons);
+
+router.get(
+  "/enrolled/:courseId",
+  authenticate,
+  validateCourseId,
+  getEnrolledLessons,
+);
 
 router.post("/course/:courseId", ...manage, createLesson);
 

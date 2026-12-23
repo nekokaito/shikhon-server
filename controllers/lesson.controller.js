@@ -21,6 +21,41 @@ export async function getLessons(req, res) {
   res.json(result.rows);
 }
 
+//  get lesson for enrolled students
+
+export async function getEnrolledLessons(req, res) {
+  const { courseId } = req.params;
+
+  const { rows } = await pool.query(
+    `SELECT l.*
+     FROM lessons l
+     JOIN enrollments e ON l.course_id = e.course_id
+     WHERE l.course_id = $1
+     AND e.user_id = $2
+     AND e.status = 'active'
+     ORDER BY l.position`,
+    [courseId, req.user.id],
+  );
+
+  if (rows.length === 0) {
+    const enrollment = await pool.query(
+      `SELECT id FROM enrollments
+       WHERE course_id = $1
+       AND user_id = $2
+       AND status = 'active'`,
+      [courseId, req.user.id],
+    );
+
+    if (!enrollment.rowCount) {
+      return res.status(403).json({
+        message: "You are not enrolled in this course",
+      });
+    }
+  }
+
+  res.json(rows);
+}
+
 //  get lesson for managements
 
 export async function getManageLessons(req, res) {
