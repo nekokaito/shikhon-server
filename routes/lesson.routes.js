@@ -7,6 +7,7 @@ import {
   createLesson,
   updateLesson,
   deleteLesson,
+  completeLesson,
 } from "../controllers/lesson.controller.js";
 
 import { authenticate } from "../middleware/auth.middleware.js";

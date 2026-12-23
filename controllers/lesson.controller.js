@@ -218,3 +218,38 @@ export async function deleteLesson(req, res) {
     message: "Lesson deleted successfully",
   });
 }
+
+// mark lesson as completed
+
+export async function completeLesson(req, res) {
+  const { id } = req.params;
+
+  const { rows } = await pool.query(
+    `INSERT INTO lesson_progress
+       (enrollment_id, lesson_id, course_id,
+        is_completed, completed_at)
+     SELECT e.id, l.id, l.course_id, true, NOW()
+     FROM lessons l
+     JOIN enrollments e ON l.course_id = e.course_id
+     WHERE l.id = $1
+     AND e.user_id = $2
+     AND e.status = 'active'
+     ON CONFLICT (enrollment_id, lesson_id)
+     DO UPDATE SET
+       is_completed = true,
+       completed_at = COALESCE(
+         lesson_progress.completed_at, NOW()
+       ),
+       updated_at = NOW()
+     RETURNING *`,
+    [id, req.user.id],
+  );
+
+  if (!rows.length) {
+    return res.status(403).json({
+      message: "Lesson not found or access denied",
+    });
+  }
+
+  res.json(rows[0]);
+}
