@@ -258,6 +258,7 @@ export async function updateCourse(req, res) {
     level,
     status,
   } = req.body;
+  const hasThumbnail = Object.hasOwn(req.body, "thumbnail_url");
 
   if (
     !title ||
@@ -283,13 +284,21 @@ export async function updateCourse(req, res) {
     });
   }
 
+  if (
+    hasThumbnail &&
+    thumbnail_url !== null &&
+    typeof thumbnail_url !== "string"
+  ) {
+    return res.status(400).json({ message: "Invalid course thumbnail" });
+  }
+
   const result = await pool.query(
     `UPDATE courses
      SET title = $1,
          slug = $2,
          description = $3,
          category_id = $4,
-         thumbnail_url = $5,
+         thumbnail_url = CASE WHEN $12 THEN $5 ELSE thumbnail_url END,
          price = $6,
          level = $7,
          status = $8,
@@ -309,6 +318,7 @@ export async function updateCourse(req, res) {
       id,
       req.user.id,
       req.user.role,
+      hasThumbnail,
     ],
   );
 
