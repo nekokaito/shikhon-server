@@ -94,6 +94,65 @@ export function getCurrentUser(req, res) {
   res.json(req.user);
 }
 
+// Change password
+export async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body || {};
+
+  if (
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    !currentPassword ||
+    newPassword.length < 6
+  ) {
+    return res.status(400).json({
+      message: "Provide a valid current and new password",
+    });
+  }
+
+  const result = await pool.query(
+    "SELECT password_hash FROM users WHERE id = $1",
+    [req.user.id],
+  );
+
+  const user = result.rows[0];
+
+  if (!user?.password_hash) {
+    return res.status(400).json({
+      message: "This account does not have a password",
+    });
+  }
+
+  const isMatch = await bcrypt.compare(
+    currentPassword,
+    user.password_hash,
+  );
+
+  if (!isMatch) {
+    return res.status(400).json({
+      message: "Current password is incorrect",
+    });
+  }
+
+  if (currentPassword === newPassword) {
+    return res.status(400).json({
+      message: "New password must be different",
+    });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+
+  await pool.query(
+    "UPDATE users SET password_hash = $1 WHERE id = $2",
+    [passwordHash, req.user.id],
+  );
+
+  res.json({
+    message: "Password changed successfully",
+  });
+}
+
+
+
 // google login
 
 export async function googleLogin(req, res) {
