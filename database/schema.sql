@@ -93,6 +93,8 @@ CREATE TABLE public.payments (
     enrollment_id uuid NOT NULL REFERENCES public.enrollments (id),
     transaction_id varchar(100) NOT NULL UNIQUE,
     validation_id text UNIQUE,
+    session_key varchar(50),
+    gateway_url text,
     amount numeric(10, 2) NOT NULL,
     currency varchar(3) NOT NULL DEFAULT 'BDT',
     payment_method varchar(50),
@@ -111,6 +113,7 @@ CREATE INDEX idx_courses_status ON public.courses (status);
 CREATE INDEX idx_enrollments_course ON public.enrollments (course_id);
 CREATE INDEX idx_progress_lesson ON public.lesson_progress (lesson_id);
 CREATE INDEX idx_payments_enrollment ON public.payments (enrollment_id);
+CREATE UNIQUE INDEX idx_one_pending_payment ON public.payments (enrollment_id) WHERE status = 'pending';
 CREATE UNIQUE INDEX idx_one_successful_payment ON public.payments (enrollment_id) WHERE status = 'paid';
 
 COMMIT;
