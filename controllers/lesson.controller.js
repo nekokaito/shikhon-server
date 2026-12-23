@@ -27,16 +27,19 @@ export async function getEnrolledLessons(req, res) {
   const { courseId } = req.params;
 
   const { rows } = await pool.query(
-    `SELECT l.*
-     FROM lessons l
-     JOIN enrollments e ON l.course_id = e.course_id
-     WHERE l.course_id = $1
-     AND e.user_id = $2
-     AND e.status = 'active'
-     ORDER BY l.position`,
+    `SELECT l.*,
+          COALESCE(lp.is_completed, false) AS is_completed
+   FROM lessons l
+   JOIN enrollments e ON l.course_id = e.course_id
+   LEFT JOIN lesson_progress lp
+     ON lp.enrollment_id = e.id
+     AND lp.lesson_id = l.id
+   WHERE l.course_id = $1
+   AND e.user_id = $2
+   AND e.status = 'active'
+   ORDER BY l.position`,
     [courseId, req.user.id],
   );
-
   if (rows.length === 0) {
     const enrollment = await pool.query(
       `SELECT id FROM enrollments
@@ -215,4 +218,3 @@ export async function deleteLesson(req, res) {
     message: "Lesson deleted successfully",
   });
 }
-

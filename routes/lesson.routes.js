@@ -22,8 +22,9 @@ router.get("/course/:courseId", validateCourseId, getLessons);
 router.get("/manage/:courseId", ...manage, validateCourseId, getManageLessons);
 
 router.get(
-  "/enrolled/:courseId",
+  "/learn/:courseId",
   authenticate,
+  authorize("student"),
   validateCourseId,
   getEnrolledLessons,
 );
@@ -31,6 +32,14 @@ router.get(
 router.post("/course/:courseId", ...manage, createLesson);
 
 router.put("/:id", ...manage, updateLesson);
+
+router.patch(
+  "/:id/complete",
+  authenticate,
+  authorize("student"),
+  validateCourseId,
+  completeLesson,
+);
 
 router.delete("/:id", ...manage, deleteLesson);
 
