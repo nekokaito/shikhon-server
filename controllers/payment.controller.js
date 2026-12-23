@@ -197,3 +197,26 @@ export async function paymentSuccess(req, res) {
     `${process.env.CLIENT_URL}/dashboard/student?payment=success`,
   );
 }
+
+export function paymentFailed(req, res) {
+  res.redirect(
+    303,
+    `${process.env.CLIENT_URL}/dashboard/student?payment=pending`,
+  );
+}
+
+export async function getMyPayments(req, res) {
+  const { rows } = await pool.query(
+    `SELECT p.id, p.amount, p.status,
+            p.transaction_id, p.payment_method,
+            p.created_at, c.title AS course_title
+     FROM payments p
+     JOIN enrollments e ON p.enrollment_id = e.id
+     JOIN courses c ON e.course_id = c.id
+     WHERE e.user_id = $1
+     ORDER BY p.created_at DESC`,
+    [req.user.id],
+  );
+
+  res.json(rows);
+}
