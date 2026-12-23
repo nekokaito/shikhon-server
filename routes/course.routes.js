@@ -22,9 +22,9 @@ router.get("/my-courses", ...manage, getMyCourses);
 
 router.get("/:id", getCourse);
 
-router.post("/", authenticate, ...manage, createCourse);
+router.post("/", ...manage, createCourse);
 
-router.put("/:id", authenticate, ...manage, updateCourse);
+router.put("/:id", ...manage, updateCourse);
 
 router.delete("/:id", ...manage, deleteCourse);
 
