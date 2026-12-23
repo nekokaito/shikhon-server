@@ -1,45 +1,73 @@
 import pool from "../config/database.js";
 
-const selectCourses = `
-  SELECT c.*, u.name AS instructor_name, cat.name AS category_name
+const courseColumns = "c.*, u.name AS instructor_name, cat.name AS category_name";
+const courseTables = `
   FROM courses c
   JOIN users u ON c.instructor_id = u.id
   JOIN categories cat ON c.category_id = cat.id
 `;
+const selectCourses = `SELECT ${courseColumns} ${courseTables}`;
 
-//  get all courses
+const sortOptions = {
+  latest: "c.created_at DESC",
+  price_asc: "c.price ASC",
+  price_desc: "c.price DESC",
+  title: "c.title ASC",
+};
+const levels = ["", "beginner", "intermediate", "advanced"];
+
+function isFilterText(value, maxLength) {
+  return (
+    typeof value === "string" &&
+    value.length <= maxLength &&
+    !value.includes("\0")
+  );
+}
 
 export async function getCourses(req, res) {
-  const { search = "", category = "", level = "", sort = "latest" } = req.query;
+  const {
+    search = "",
+    category = "",
+    level = "",
+    sort = "latest",
+    page: pageParam = "1",
+  } = req.query;
+  const page =
+    typeof pageParam === "string" && /^\d{1,10}$/.test(pageParam)
+      ? Number(pageParam)
+      : 0;
 
-  const page = Math.max(1, parseInt(req.query.page) || 1);
+  if (
+    !isFilterText(search, 200) ||
+    !isFilterText(category, 120) ||
+    !levels.includes(level) ||
+    typeof sort !== "string" ||
+    !Object.hasOwn(sortOptions, sort) ||
+    page < 1 ||
+    page > 2_147_483_647
+  ) {
+    return res.status(400).json({ message: "Invalid course catalog filters" });
+  }
+
   const limit = 12;
   const offset = (page - 1) * limit;
-
-  const sortOptions = {
-    latest: "c.created_at DESC",
-    price_asc: "c.price ASC",
-    price_desc: "c.price DESC",
-    title: "c.title ASC",
-  };
-
-  const orderBy = Object.hasOwn(sortOptions, sort)
-    ? sortOptions[sort]
-    : sortOptions.latest;
 
   const conditions = `
     WHERE c.status = 'published'
     AND c.title ILIKE $1
     AND ($2 = '' OR cat.slug = $2)
-    AND ($3 = '' OR c.level::text = $3)
+    AND ($3 = '' OR c.level = $3)
   `;
 
-  const values = [`%${search}%`, category, level];
+  // Treat LIKE wildcards typed into title search as literal characters.
+  const titlePattern = search.trim().replace(/[\\%_]/g, "\\$&");
+  const values = [`%${titlePattern}%`, category, level];
 
   const result = await pool.query(
-    `${selectCourses}
+    `SELECT ${courseColumns}, u.avatar_url AS instructor_avatar_url
+     ${courseTables}
      ${conditions}
-     ORDER BY ${orderBy}, c.id
+     ORDER BY ${sortOptions[sort]}, c.id
      LIMIT $4 OFFSET $5`,
     [...values, limit, offset],
   );
@@ -68,7 +96,15 @@ export async function getCourse(req, res) {
   const { id } = req.params;
 
   const result = await pool.query(
-    `${selectCourses}
+    `SELECT ${courseColumns}, u.avatar_url AS instructor_avatar_url,
+            curriculum.lesson_count, curriculum.duration_seconds
+     ${courseTables}
+     CROSS JOIN LATERAL (
+       SELECT COUNT(*) AS lesson_count,
+              COALESCE(SUM(duration_seconds), 0) AS duration_seconds
+       FROM lessons
+       WHERE course_id = c.id
+     ) curriculum
      WHERE c.id = $1 AND c.status = 'published'`,
     [id],
   );
@@ -79,7 +115,12 @@ export async function getCourse(req, res) {
     });
   }
 
-  res.json(result.rows[0]);
+  const course = result.rows[0];
+  res.json({
+    ...course,
+    lesson_count: Number(course.lesson_count),
+    duration_seconds: Number(course.duration_seconds),
+  });
 }
 
 export async function getAdminCourses(req, res) {

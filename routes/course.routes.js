@@ -34,7 +34,7 @@ router.patch(
   updateAdminCourseStatus,
 );
 
-router.get("/:id", getCourse);
+router.get("/:id", validateCourseId, getCourse);
 
 router.post("/", ...manage, createCourse);
 

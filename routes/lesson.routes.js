@@ -16,7 +16,7 @@ const router = express.Router();
 
 const manage = [authenticate, authorize("instructor", "admin")];
 
-router.get("/course/:courseId", getLessons);
+router.get("/course/:courseId", validateCourseId, getLessons);
 
 router.get("/manage/:courseId", ...manage, validateCourseId, getManageLessons);
 
