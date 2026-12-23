@@ -1,5 +1,12 @@
 import pool from "../config/database.js";
 
+const selectCourses = `
+  SELECT c.*, u.name AS instructor_name, cat.name AS category_name
+  FROM courses c
+  JOIN users u ON c.instructor_id = u.id
+  JOIN categories cat ON c.category_id = cat.id
+`;
+
 //  get all courses
 
 export async function getCourses(req, res) {
@@ -30,11 +37,7 @@ export async function getCourses(req, res) {
   const values = [`%${search}%`, category, level];
 
   const result = await pool.query(
-    `SELECT c.*, u.name AS instructor_name,
-            cat.name AS category_name
-     FROM courses c
-     JOIN users u ON c.instructor_id = u.id
-     JOIN categories cat ON c.category_id = cat.id
+    `${selectCourses}
      ${conditions}
      ORDER BY ${orderBy}, c.id
      LIMIT $4 OFFSET $5`,
@@ -65,11 +68,7 @@ export async function getCourse(req, res) {
   const { id } = req.params;
 
   const result = await pool.query(
-    `SELECT c.*, u.name AS instructor_name,
-            cat.name AS category_name
-     FROM courses c
-     JOIN users u ON c.instructor_id = u.id
-     JOIN categories cat ON c.category_id = cat.id
+    `${selectCourses}
      WHERE c.id = $1 AND c.status = 'published'`,
     [id],
   );
@@ -78,6 +77,49 @@ export async function getCourse(req, res) {
     return res.status(404).json({
       message: "Course not found",
     });
+  }
+
+  res.json(result.rows[0]);
+}
+
+export async function getAdminCourses(req, res) {
+  const result = await pool.query(
+    `${selectCourses} ORDER BY c.created_at DESC, c.id`,
+  );
+
+  res.json(result.rows);
+}
+
+export async function getAdminCourse(req, res) {
+  const result = await pool.query(
+    `${selectCourses} WHERE c.id = $1`,
+    [req.params.id],
+  );
+
+  if (!result.rowCount) {
+    return res.status(404).json({ message: "Course not found" });
+  }
+
+  res.json(result.rows[0]);
+}
+
+export async function updateAdminCourseStatus(req, res) {
+  const { status } = req.body ?? {};
+
+  if (!["draft", "published", "archived"].includes(status)) {
+    return res.status(400).json({ message: "Invalid course status" });
+  }
+
+  const result = await pool.query(
+    `UPDATE courses
+     SET status = $1, updated_at = NOW()
+     WHERE id = $2
+     RETURNING id, status`,
+    [status, req.params.id],
+  );
+
+  if (!result.rowCount) {
+    return res.status(404).json({ message: "Course not found" });
   }
 
   res.json(result.rows[0]);
