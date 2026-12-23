@@ -6,8 +6,24 @@ import { createPaymentSession, validatePayment } from "../config/sslcommerz.js";
 
 export async function initiatePayment(req, res) {
   const { courseId } = req.params;
-  const { phone, address, city, postcode } = req.body ?? {};
+  const {
+    name = req.user.name,
+    phone,
+    address,
+    city,
+    postcode,
+  } = req.body ?? {};
   const userId = req.user.id;
+
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    (req.body?.name !== undefined && [...name.trim()].length > 50)
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Enter a billing name of up to 50 characters" });
+  }
 
   const {
     rows: [course],
@@ -32,10 +48,6 @@ export async function initiatePayment(req, res) {
   ) {
     return res.status(400).json({ message: "Billing details required" });
   }
-
-  const {
-    rows: [user],
-  } = await pool.query("SELECT name, email FROM users WHERE id = $1", [userId]);
 
   const {
     rows: [enrollment],
@@ -88,8 +100,8 @@ export async function initiatePayment(req, res) {
     cancel_url: `${url}/cancel`,
     ipn_url: `${url}/ipn`,
 
-    cus_name: user.name,
-    cus_email: user.email,
+    cus_name: name.trim(),
+    cus_email: req.user.email,
     cus_phone: phone,
     cus_add1: address,
     cus_city: city,
@@ -216,6 +228,26 @@ export async function getMyPayments(req, res) {
      WHERE e.user_id = $1
      ORDER BY p.created_at DESC`,
     [req.user.id],
+  );
+
+  res.json(rows);
+}
+
+// Get all payments for admin
+
+export async function getAdminPayments(req, res) {
+  const { rows } = await pool.query(
+    `SELECT p.id, p.amount, p.status,
+            p.transaction_id, p.payment_method,
+            p.created_at, p.paid_at,
+            c.title AS course_title,
+            u.name AS student_name,
+            u.email AS student_email
+     FROM payments p
+     JOIN enrollments e ON p.enrollment_id = e.id
+     JOIN courses c ON e.course_id = c.id
+     JOIN users u ON e.user_id = u.id
+     ORDER BY p.created_at DESC`,
   );
 
   res.json(rows);

@@ -8,6 +8,7 @@ import {
   paymentSuccess,
   paymentFailed,
   getMyPayments,
+  getAdminPayments,
 } from "../controllers/payment.controller.js";
 
 const router = Router();
@@ -19,7 +20,7 @@ router.post(
   validateCourseId,
   initiatePayment,
 );
-
+router.get("/admin", authenticate, authorize("admin"), getAdminPayments);
 router.get("/my-payments", authenticate, authorize("student"), getMyPayments);
 
 router.post("/success", paymentSuccess);
