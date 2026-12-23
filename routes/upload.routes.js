@@ -14,10 +14,19 @@ const upload = multer({
   },
 });
 
+// Course image
 router.post(
   "/image",
   authenticate,
   authorize("instructor", "admin"),
+  upload.single("image"),
+  uploadImage,
+);
+
+// Profile picture
+router.post(
+  "/avatar",
+  authenticate,
   upload.single("image"),
   uploadImage,
 );

@@ -85,6 +85,7 @@ export async function login(req, res) {
       name: user.name,
       email: user.email,
       role: user.role,
+      avatar_url: user.avatar_url,
     },
   });
 }
@@ -92,6 +93,36 @@ export async function login(req, res) {
 // Current user
 export function getCurrentUser(req, res) {
   res.json(req.user);
+}
+
+// Update profile
+export async function updateProfile(req, res) {
+  const { name, avatar_url = req.user.avatar_url } = req.body || {};
+
+  if (typeof name !== "string" || !name.trim()) {
+    return res.status(400).json({
+      message: "Name is required",
+    });
+  }
+
+  if (
+    avatar_url != null &&
+    (typeof avatar_url !== "string" || !avatar_url.startsWith("https://"))
+  ) {
+    return res.status(400).json({
+      message: "Invalid avatar URL",
+    });
+  }
+
+  const result = await pool.query(
+    `UPDATE users
+     SET name = $1, avatar_url = $2
+     WHERE id = $3
+     RETURNING id, name, email, role, avatar_url`,
+    [name.trim(), avatar_url, req.user.id],
+  );
+
+  res.json(result.rows[0]);
 }
 
 // Change password
@@ -122,10 +153,7 @@ export async function changePassword(req, res) {
     });
   }
 
-  const isMatch = await bcrypt.compare(
-    currentPassword,
-    user.password_hash,
-  );
+  const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
 
   if (!isMatch) {
     return res.status(400).json({
@@ -141,17 +169,15 @@ export async function changePassword(req, res) {
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
 
-  await pool.query(
-    "UPDATE users SET password_hash = $1 WHERE id = $2",
-    [passwordHash, req.user.id],
-  );
+  await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [
+    passwordHash,
+    req.user.id,
+  ]);
 
   res.json({
     message: "Password changed successfully",
   });
 }
-
-
 
 // google login
 
@@ -231,4 +257,3 @@ export async function googleLogin(req, res) {
     token: generateToken(user.id),
   });
 }
-
