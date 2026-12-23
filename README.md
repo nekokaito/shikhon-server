@@ -16,20 +16,24 @@ flowchart LR
     subgraph Shikhon["Shikhon API"]
         Browse([Browse the catalog and preview lessons])
         SignIn([Register or sign in])
-        Profile([View own profile])
+        Profile([View and edit own profile])
+        Password([Change own password])
         Own([Manage own courses and lessons])
         All([Manage any course and its lessons])
         Categories([Manage categories])
-        Upload([Upload an image])
+        Upload([Upload a course image])
     end
 
     Visitor --- Browse
     Visitor --- SignIn
     Student --- Profile
+    Student --- Password
     Instructor --- Profile
+    Instructor --- Password
     Instructor --- Own
     Instructor --- Upload
     Admin --- Profile
+    Admin --- Password
     Admin --- All
     Admin --- Categories
     Admin --- Upload
@@ -63,7 +67,7 @@ flowchart LR
 
 ## Run locally
 
-Use Node.js 24 or newer, Bun, and a PostgreSQL database with the `psql` client installed. Create an empty database named `shikhon`, then copy the example settings into a local `.env` file and substitute your credentials.
+Use Node.js 24.x, Bun, and a PostgreSQL database with the `psql` client installed. Create an empty database named `shikhon`, then copy the example settings into a local `.env` file and substitute your credentials.
 
 ```dotenv
 DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/shikhon
@@ -126,11 +130,20 @@ Send JSON request bodies with `Content-Type: application/json`, except for multi
 | GET | `/api/health` | Public | Confirms the HTTP server is running. |
 | GET | `/api/health/database` | Public | Checks PostgreSQL connectivity and returns `503` when unavailable. |
 | POST | `/api/auth/register` | Public | Creates a student with `name`, `email`, and `password` of at least six characters. Returns a user and token. |
-| POST | `/api/auth/login` | Public | Accepts `email` and `password`. Returns a user and token. |
+| POST | `/api/auth/login` | Public | Accepts `email` and `password`. Returns a user with `avatar_url` and a token. |
 | POST | `/api/auth/google` | Public | Accepts `credential`, a Google ID token from the client. Returns a user and token after verifying the ID token and Google email. |
-| GET | `/api/auth/me` | Signed in | Returns the current profile and role. |
+| GET | `/api/users/me` | Signed in | Returns the current profile, including `role` and `avatar_url`. |
+| PUT | `/api/users/me` | Signed in | Updates the display name and avatar. Returns `id`, `name`, `email`, `role`, and `avatar_url`. |
+| PUT | `/api/auth/change-password` | Signed in | Accepts `currentPassword` and `newPassword`. Returns a confirmation message. |
+| GET | `/api/users` | Admin | Lists users by name. |
+| PATCH | `/api/users/:id/role` | Admin | Sets another user’s `role` to `student`, `instructor`, or `admin`. |
+| PATCH | `/api/users/:id/status` | Admin | Sets another user’s `is_blocked` flag. |
 
 Emails are trimmed and lowercased for password sign-up and login. Google Sign-In looks up returning accounts by their Google account ID. If the email already belongs to an account created through another sign-in method, the API returns `409`.
+
+Profile updates require a nonblank `name`, which the server trims. Pass an `avatar_url` starting with `https://` to set the avatar, pass `null` to clear it, or omit the field to keep the current avatar.
+
+Password changes require an account with a password and the correct `currentPassword`. The `newPassword` must be at least six characters long and differ from the current password. Invalid requests return `400`.
 
 ```bash
 curl -X POST http://localhost:5000/api/auth/register \
@@ -166,11 +179,12 @@ The public course list accepts `search` (case-insensitive title match), `categor
 | POST | `/api/lessons/course/:courseId` | Owner, admin | Adds a lesson to the course. |
 | PUT | `/api/lessons/:id` | Owner, admin | Updates a lesson. |
 | DELETE | `/api/lessons/:id` | Owner, admin | Deletes a lesson. |
-| POST | `/api/uploads/image` | Instructor, admin | Uploads one file in the multipart field `image` and returns `image_url` and `public_id`. |
+| POST | `/api/uploads/image` | Instructor, admin | Uploads a course image. |
+| POST | `/api/uploads/avatar` | Signed in | Uploads a profile image. |
 
 Lesson writes take `title`, `video_url`, integer `duration_seconds` (zero or higher), and integer `position` (one or higher, unique within each course). `description` is optional and `is_preview` defaults to `false`. The public response sets `video_url` to `null` on lessons without previews.
 
-Image uploads accept JPEG, PNG, and WebP up to 3 MiB. The client can pass the returned `image_url` as a course's `thumbnail_url`.
+Both upload endpoints accept one JPEG, PNG, or WebP file up to 3 MiB in the multipart field `image` and return `201` with `image_url` and `public_id`. Pass the returned `image_url` as `thumbnail_url` in a course write or as `avatar_url` in `PUT /api/users/me` to save it to the profile.
 
 ### Response conventions
 
@@ -284,4 +298,4 @@ An enrollment is unique per user and course. Each lesson progress row connects a
 | [config/](config/) | PostgreSQL, Google, and Cloudinary clients |
 | [database/](database/) | PostgreSQL schema migration |
 
-The health and catalog requests above provide a local smoke check. `bun run test` checks HTTP routing and CORS through the exported Express app. Some malformed write requests can currently return `500` where a `400` would be expected.
+The health and catalog requests above provide a local smoke check. `bun run test` runs the automated checks. Some malformed write requests can currently return `500` where a `400` would be expected.

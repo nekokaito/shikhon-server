@@ -12,14 +12,14 @@ import { authorize } from "../middleware/role.middleware.js";
 
 const router = express.Router();
 
-const manage = [authenticate, authorize("admin")];
+const adminOnly = [authenticate, authorize("admin")];
 
 router.get("/", getCategories);
 
-router.post("/", ...manage, createCategory);
+router.post("/", ...adminOnly, createCategory);
 
-router.put("/:id", ...manage, updateCategory);
+router.put("/:id", ...adminOnly, updateCategory);
 
-router.delete("/:id", ...manage, deleteCategory);
+router.delete("/:id", ...adminOnly, deleteCategory);
 
 export default router;

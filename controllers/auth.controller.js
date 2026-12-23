@@ -90,41 +90,6 @@ export async function login(req, res) {
   });
 }
 
-// Current user
-export function getCurrentUser(req, res) {
-  res.json(req.user);
-}
-
-// Update profile
-export async function updateProfile(req, res) {
-  const { name, avatar_url = req.user.avatar_url } = req.body || {};
-
-  if (typeof name !== "string" || !name.trim()) {
-    return res.status(400).json({
-      message: "Name is required",
-    });
-  }
-
-  if (
-    avatar_url != null &&
-    (typeof avatar_url !== "string" || !avatar_url.startsWith("https://"))
-  ) {
-    return res.status(400).json({
-      message: "Invalid avatar URL",
-    });
-  }
-
-  const result = await pool.query(
-    `UPDATE users
-     SET name = $1, avatar_url = $2
-     WHERE id = $3
-     RETURNING id, name, email, role, avatar_url`,
-    [name.trim(), avatar_url, req.user.id],
-  );
-
-  res.json(result.rows[0]);
-}
-
 // Change password
 export async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body || {};
