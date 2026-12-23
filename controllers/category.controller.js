@@ -63,17 +63,34 @@ export async function updateCategory(req, res) {
 }
 
 // Delete category
+
 export async function deleteCategory(req, res) {
   const { id } = req.params;
 
   const result = await pool.query(
-    "DELETE FROM categories WHERE id = $1 RETURNING id",
+    `DELETE FROM categories
+     WHERE id = $1
+     AND NOT EXISTS (
+       SELECT 1 FROM courses WHERE category_id = $1
+     )
+     RETURNING id`,
     [id],
   );
 
   if (!result.rowCount) {
-    return res.status(404).json({
-      message: "Category not found",
+    const category = await pool.query(
+      "SELECT id FROM categories WHERE id = $1",
+      [id],
+    );
+
+    if (!category.rowCount) {
+      return res.status(404).json({
+        message: "Category not found",
+      });
+    }
+
+    return res.status(409).json({
+      message: "Cannot delete a category containing courses",
     });
   }
 
