@@ -28,11 +28,11 @@ export async function authenticate(req, res, next) {
   const user = result.rows[0];
 
   if (!user || user.is_blocked) {
-      return res.status(403).json({
-            message: "Access Denied"
-      })
+    return res.status(403).json({
+      message: "Access Denied",
+    });
   }
 
   req.user = user;
-  next()
+  next();
 }

@@ -63,7 +63,7 @@ flowchart LR
     Cloudinary -->|Image URL and public ID| API
 ```
 
-`server.js` checks the database connection before opening the HTTP port. `app.js` configures CORS, Helmet, JSON parsing, routes, and error handling. Protected routes verify the JWT, reload the account from PostgreSQL, and reject blocked accounts. Route middleware checks roles and controllers apply course ownership rules in their database queries.
+`server.js` checks the database connection before opening the HTTP port. `app.js` configures CORS, Helmet, JSON parsing, routes, and error handling. On each protected request, the authentication middleware verifies the JWT and loads the account from PostgreSQL. Role middleware checks the account's current role, and controllers apply course ownership rules in their database queries.
 
 ## Run locally
 
@@ -121,6 +121,8 @@ UPDATE users SET role = 'instructor' WHERE email = 'sam@example.test';
 ## API reference
 
 Send JSON request bodies with `Content-Type: application/json`, except for multipart image uploads. Protected routes expect `Authorization: Bearer <token>`. All entity IDs in paths and request bodies are UUIDs.
+
+Registration and both sign-in methods return a JWT in the `token` field. The API signs the token with `JWT_SECRET`. It carries the user ID and expires after seven days.
 
 ### Health and accounts
 
@@ -188,7 +190,9 @@ Both upload endpoints accept one JPEG, PNG, or WebP file up to 3 MiB in the mult
 
 ### Response conventions
 
-Creates generally return `201`. Reads, updates, deletes, and sign-ins return `200` on success. Errors include a `message`, and middleware-generated errors also include `success: false`. Common responses are `400` for invalid input, `401` for missing or invalid credentials, `403` for blocked users or insufficient role permissions, `404` for missing resources or denied course mutations, `409` for constraint conflicts, and `413` for oversized requests.
+Creates generally return `201`. Reads, updates, deletes, and sign-ins return `200` on success. Errors include a `message`. The authentication middleware returns `401` for missing, invalid, or expired tokens and `403` when the associated account is missing or blocked. Role checks return `403` when the account lacks a required role. These authentication and role responses contain only `message`.
+
+The global error handler includes `success: false` in its responses. Other common status codes are `400` for invalid input, `404` for missing resources or denied course mutations, `409` for constraint conflicts, and `413` for oversized requests.
 
 ## Database ER diagram
 
@@ -295,6 +299,7 @@ An enrollment is unique per user and course. Each lesson progress row connects a
 | [app.js](app.js) and [routes/](routes/) | Express setup and route definitions |
 | [controllers/](controllers/) | Request handling and parameterized SQL |
 | [middleware/](middleware/) | Authentication, role checks, and error responses |
+| [utils/jwt.js](utils/jwt.js) | Signs session tokens |
 | [config/](config/) | PostgreSQL, Google, and Cloudinary clients |
 | [database/](database/) | PostgreSQL schema migration |
 

@@ -5,7 +5,6 @@ export function authorize(...roles) {
         message: "Permission Denied",
       });
     }
-
     next();
   };
 }
