@@ -6,7 +6,7 @@ export async function authenticate(req, res, next) {
 
   if (!token) {
     return res.status(401).json({
-      message: "Access denied",
+      message: "Access Denied",
     });
   }
 
@@ -16,24 +16,23 @@ export async function authenticate(req, res, next) {
     decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
     return res.status(401).json({
-      message: "Invalid or expired token",
+      message: "Invalid or expire token",
     });
   }
 
   const result = await pool.query(
-    `SELECT id, name, email, role, avatar_url, is_blocked
-     FROM users WHERE id = $1`,
+    `SELECT id, name, email, role, avatar_url, is_blocked FROM users WHERE id = $1`,
     [decoded.id],
   );
 
   const user = result.rows[0];
 
   if (!user || user.is_blocked) {
-    return res.status(403).json({
-      message: "Access denied",
-    });
+      return res.status(403).json({
+            message: "Access Denied"
+      })
   }
 
   req.user = user;
-  next();
+  next()
 }

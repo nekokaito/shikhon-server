@@ -13,6 +13,8 @@ import uploadRoutes from "./routes/upload.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import enrollmentRoutes from "./routes/enrollment.routes.js";
 
+import dashboardRoutes from "./routes/dashboard.routes.js";
+
 const app = express();
 
 // Middleware
@@ -45,6 +47,8 @@ app.use("/api/lessons", lessonRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
+
+app.use("/api/dashboard", dashboardRoutes);
 
 // Error handling
 app.use(notFound);

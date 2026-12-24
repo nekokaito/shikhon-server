@@ -1,6 +1,6 @@
 const BASE_URL = "https://sandbox.sslcommerz.com";
 
-function getCredentials() {
+export function getCredentials() {
   const store_id = process.env.SSLCOMMERZ_STORE_ID;
   const store_passwd = process.env.SSLCOMMERZ_STORE_PASSWORD;
 
@@ -41,6 +41,7 @@ export function validatePayment(validationId) {
   const params = new URLSearchParams({
     ...getCredentials(),
     val_id: validationId,
+    v: "1",
     format: "json",
   });
 
@@ -50,10 +51,11 @@ export function validatePayment(validationId) {
 }
 
 // Check payment session
-export function getSessionStatus(sessionKey) {
+export function queryPayment({ sessionKey, transactionId }) {
   const params = new URLSearchParams({
     ...getCredentials(),
-    sessionkey: sessionKey,
+    ...(sessionKey ? { sessionkey: sessionKey } : { tran_id: transactionId }),
+    v: "1",
     format: "json",
   });
 

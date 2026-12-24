@@ -85,7 +85,7 @@ CREATE TABLE public.lesson_progress (
     CONSTRAINT lesson_progress_enrollment_id_course_id_fkey
         FOREIGN KEY (enrollment_id, course_id) REFERENCES public.enrollments (id, course_id),
     CONSTRAINT lesson_progress_lesson_id_course_id_fkey
-        FOREIGN KEY (lesson_id, course_id) REFERENCES public.lessons (id, course_id)
+        FOREIGN KEY (lesson_id, course_id) REFERENCES public.lessons (id, course_id) ON DELETE CASCADE
 );
 
 CREATE TABLE public.payments (
@@ -103,7 +103,7 @@ CREATE TABLE public.payments (
     created_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT payments_amount_check CHECK (amount > 0),
     CONSTRAINT payments_currency_check CHECK (currency = 'BDT'),
-    CONSTRAINT payments_status_check CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
+    CONSTRAINT payments_status_check CHECK (status IN ('pending', 'paid', 'failed', 'cancelled', 'expired', 'review')),
     CONSTRAINT payments_check CHECK (status <> 'paid' OR (paid_at IS NOT NULL AND validation_id IS NOT NULL))
 );
 

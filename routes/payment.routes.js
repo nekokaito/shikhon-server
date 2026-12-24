@@ -5,27 +5,30 @@ import { validateCourseId } from "../middleware/course-id.middleware.js";
 
 import {
   initiatePayment,
-  paymentSuccess,
-  paymentFailed,
+  paymentCallback,
+  getPaymentStatus,
+  checkPayment,
   getMyPayments,
   getAdminPayments,
 } from "../controllers/payment.controller.js";
 
 const router = Router();
+const student = [authenticate, authorize("student")];
 
 router.post(
   "/initiate/:courseId",
-  authenticate,
-  authorize("student"),
+  ...student,
   validateCourseId,
   initiatePayment,
 );
 router.get("/admin", authenticate, authorize("admin"), getAdminPayments);
-router.get("/my-payments", authenticate, authorize("student"), getMyPayments);
+router.get("/my-payments", ...student, getMyPayments);
+router.get("/status/:courseId", ...student, validateCourseId, getPaymentStatus);
+router.post("/check/:id", ...student, validateCourseId, checkPayment);
 
-router.post("/success", paymentSuccess);
-router.post("/fail", paymentFailed);
-router.post("/cancel", paymentFailed);
-router.post("/ipn", paymentSuccess);
+router.post("/success", paymentCallback);
+router.post("/fail", paymentCallback);
+router.post("/cancel", paymentCallback);
+router.post("/ipn", paymentCallback);
 
 export default router;
